@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProvider(p) {
+      return p in ['cash', 'bank', 'vodafone_cash', 'etisalat_cash', 'orange_cash', 'we_pay', 'instapay'];
+    }
+
+    function isValidKarat(k) {
+      return k in ['24', '21', '18', 'pound'];
+    }
+
+    function isValidCurrency(c) {
+      return c in ['USD', 'EUR', 'SAR', 'AED', 'GBP', 'KWD', 'QAR'];
+    }
+
+    function isValidTxType(t) {
+      return t in ['income', 'expense', 'transfer', 'withdrawal', 'asset_buy', 'asset_sell'];
+    }
+
+    function isValidAlertAsset(a) {
+      return a in ['USD', 'EUR', 'SAR', 'AED', 'GBP', 'GOLD_24K', 'GOLD_21K', 'GOLD_18K', 'GOLD_POUND'];
+    }
+
+    function isValidAlertCondition(c) {
+      return c in ['pct_change', 'above_price', 'below_price'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.theme in ['dark', 'light'] &&
+             data.localGoldPremiumPct is number && data.localGoldPremiumPct >= -15 && data.localGoldPremiumPct <= 30 &&
+             data.autoRefreshSeconds is int && data.autoRefreshSeconds in [0, 60, 300] &&
+             data.seeded is bool &&
+             (!('lastBackupAt' in data) || (data.lastBackupAt is string && data.lastBackupAt.size() <= 64));
+    }
+
+    function isValidWallet(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isValidProvider(data.provider) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
+             (!('accountHint' in data) || (data.accountHint is string && data.accountHint.size() <= 120)) &&
+             data.balanceEgp is number && data.balanceEgp >= 0 &&
+             data.dailyUsedEgp is number && data.dailyUsedEgp >= 0 &&
+             data.monthlyUsedEgp is number && data.monthlyUsedEgp >= 0 &&
+             data.updatedAtIso is string && data.updatedAtIso.size() >= 1 && data.updatedAtIso.size() <= 64;
+    }
+
+    function isValidGoldHolding(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 150 &&
+             isValidKarat(data.karat) &&
+             data.quantity is number && data.quantity > 0 &&
+             data.avgBuyPriceEgp is number && data.avgBuyPriceEgp > 0 &&
+             data.purchasedAt is string && data.purchasedAt.size() >= 1 && data.purchasedAt.size() <= 32;
+    }
+
+    function isValidCurrencyHolding(data) {
+      return isValidCurrency(data.currency) &&
+             data.amount is number && data.amount > 0 &&
+             data.avgBuyRateEgp is number && data.avgBuyRateEgp > 0 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200));
+    }
+
+    function isValidTransaction(data) {
+      return isValidTxType(data.type) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.amountEgp is number && data.amountEgp >= 0 &&
+             (!('feeEgp' in data) || (data.feeEgp is number && data.feeEgp >= 0)) &&
+             (!('walletId' in data) || (data.walletId is string && data.walletId.size() <= 128)) &&
+             (!('recipientPhone' in data) || (data.recipientPhone is string && data.recipientPhone.size() <= 20)) &&
+             (!('recipientProvider' in data) || (data.recipientProvider is string && isValidProvider(data.recipientProvider))) &&
+             data.date is string && data.date.size() >= 1 && data.date.size() <= 64 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidAlertRule(data) {
+      return isValidAlertAsset(data.asset) &&
+             isValidAlertCondition(data.condition) &&
+             data.threshold is number && data.threshold > 0 &&
+             data.baselinePriceEgp is number && data.baselinePriceEgp >= 0 &&
+             data.enabled is bool &&
+             data.createdAtIso is string && data.createdAtIso.size() >= 1 && data.createdAtIso.size() <= 64;
+    }
+
+    function isValidTriggeredAlert(data) {
+      return data.ruleId is string && data.ruleId.size() >= 1 && data.ruleId.size() <= 128 &&
+             isValidAlertAsset(data.asset) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.previousPriceEgp is number && data.previousPriceEgp >= 0 &&
+             data.currentPriceEgp is number && data.currentPriceEgp >= 0 &&
+             data.changePct is number &&
+             data.triggeredAt is string && data.triggeredAt.size() >= 1 && data.triggeredAt.size() <= 64 &&
+             data.read is bool;
+    }
+
+    function isValidBackupSnapshot(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.modifiedTime is string && data.modifiedTime.size() >= 1 && data.modifiedTime.size() <= 64 &&
+             data.theme in ['dark', 'light'] &&
+             data.localGoldPremiumPct is number && data.localGoldPremiumPct >= -15 && data.localGoldPremiumPct <= 30 &&
+             data.autoRefreshSeconds is int && data.autoRefreshSeconds in [0, 60, 300] &&
+             data.wallets is list && data.wallets.size() <= 100 &&
+             (data.wallets.size() == 0 || data.wallets[0] is map) &&
+             data.goldHoldings is list && data.goldHoldings.size() <= 200 &&
+             (data.goldHoldings.size() == 0 || data.goldHoldings[0] is map) &&
+             data.currencyHoldings is list && data.currencyHoldings.size() <= 100 &&
+             (data.currencyHoldings.size() == 0 || data.currencyHoldings[0] is map) &&
+             data.transactions is list && data.transactions.size() <= 500 &&
+             (data.transactions.size() == 0 || data.transactions[0] is map) &&
+             data.alertRules is list && data.alertRules.size() <= 100 &&
+             (data.alertRules.size() == 0 || data.alertRules[0] is map);
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'theme', 'localGoldPremiumPct', 'autoRefreshSeconds', 'seeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'theme', 'localGoldPremiumPct', 'autoRefreshSeconds', 'seeded', 'lastBackupAt', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'localGoldPremiumPct', 'autoRefreshSeconds', 'seeded', 'lastBackupAt', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+
+      match /wallets/{walletId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(walletId);
+
+        allow create: if isOwner(userId) && isValidId(walletId) &&
+                         incoming().keys().hasAll(['name', 'provider', 'balanceEgp', 'dailyUsedEgp', 'monthlyUsedEgp', 'updatedAtIso', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'provider', 'phoneNumber', 'accountHint', 'balanceEgp', 'dailyUsedEgp', 'monthlyUsedEgp', 'updatedAtIso', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidWallet(incoming());
+
+        allow update: if isOwner(userId) && isValidId(walletId) &&
+                         isValidWallet(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'provider', 'phoneNumber', 'accountHint', 'balanceEgp', 'dailyUsedEgp', 'monthlyUsedEgp', 'updatedAtIso', 'updatedAt']);
+      }
+
+      match /goldHoldings/{holdingId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(holdingId);
+
+        allow create: if isOwner(userId) && isValidId(holdingId) &&
+                         incoming().keys().hasAll(['label', 'karat', 'quantity', 'avgBuyPriceEgp', 'purchasedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['label', 'karat', 'quantity', 'avgBuyPriceEgp', 'purchasedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidGoldHolding(incoming());
+
+        allow update: if isOwner(userId) && isValidId(holdingId) &&
+                         isValidGoldHolding(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'karat', 'quantity', 'avgBuyPriceEgp', 'purchasedAt', 'updatedAt']);
+      }
+
+      match /currencyHoldings/{holdingId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(holdingId);
+
+        allow create: if isOwner(userId) && isValidId(holdingId) &&
+                         incoming().keys().hasAll(['currency', 'amount', 'avgBuyRateEgp', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['currency', 'amount', 'avgBuyRateEgp', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidCurrencyHolding(incoming());
+
+        allow update: if isOwner(userId) && isValidId(holdingId) &&
+                         isValidCurrencyHolding(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'amount', 'avgBuyRateEgp', 'note', 'updatedAt']);
+      }
+
+      match /transactions/{txId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(txId);
+
+        allow create: if isOwner(userId) && isValidId(txId) &&
+                         incoming().keys().hasAll(['type', 'category', 'title', 'amountEgp', 'date', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['type', 'category', 'title', 'amountEgp', 'feeEgp', 'walletId', 'recipientPhone', 'recipientProvider', 'date', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTransaction(incoming());
+
+        allow update: if isOwner(userId) && isValidId(txId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'title', 'amountEgp', 'feeEgp', 'walletId', 'recipientPhone', 'recipientProvider', 'date', 'notes', 'updatedAt']);
+      }
+
+      match /alertRules/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(ruleId);
+
+        allow create: if isOwner(userId) && isValidId(ruleId) &&
+                         incoming().keys().hasAll(['asset', 'condition', 'threshold', 'baselinePriceEgp', 'enabled', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['asset', 'condition', 'threshold', 'baselinePriceEgp', 'enabled', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidAlertRule(incoming());
+
+        allow update: if isOwner(userId) && isValidId(ruleId) &&
+                         isValidAlertRule(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['asset', 'condition', 'threshold', 'baselinePriceEgp', 'enabled', 'updatedAt']);
+      }
+
+      match /triggeredAlerts/{alertId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(alertId);
+
+        allow create: if isOwner(userId) && isValidId(alertId) &&
+                         incoming().keys().hasAll(['ruleId', 'asset', 'title', 'message', 'previousPriceEgp', 'currentPriceEgp', 'changePct', 'triggeredAt', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ruleId', 'asset', 'title', 'message', 'previousPriceEgp', 'currentPriceEgp', 'changePct', 'triggeredAt', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTriggeredAlert(incoming());
+
+        allow update: if isOwner(userId) && isValidId(alertId) &&
+                         isValidTriggeredAlert(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      }
+
+      match /backups/{backupId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(backupId);
+
+        allow create: if isOwner(userId) && isValidId(backupId) &&
+                         incoming().keys().hasAll(['name', 'modifiedTime', 'theme', 'localGoldPremiumPct', 'autoRefreshSeconds', 'wallets', 'goldHoldings', 'currencyHoldings', 'transactions', 'alertRules', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'modifiedTime', 'theme', 'localGoldPremiumPct', 'autoRefreshSeconds', 'wallets', 'goldHoldings', 'currencyHoldings', 'transactions', 'alertRules', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidBackupSnapshot(incoming());
+
+        allow update: if false;
+      }
+    }
+  }
+}

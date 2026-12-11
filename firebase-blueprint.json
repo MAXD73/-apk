@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserPortfolioProfile": {
+      "title": "UserPortfolioProfile",
+      "description": "User-level portfolio preferences and state metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "theme": { "type": "string", "enum": ["dark", "light"], "description": "Preferred UI theme." },
+        "localGoldPremiumPct": { "type": "number", "description": "Local Egyptian gold spread percentage (-15 to 30)." },
+        "autoRefreshSeconds": { "type": "integer", "description": "Market rates auto-refresh interval in seconds (0, 60, 300)." },
+        "seeded": { "type": "boolean", "description": "Whether initial sample portfolio data has been initialized." },
+        "lastBackupAt": { "type": "string", "description": "Optional ISO timestamp of last backup." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "theme", "localGoldPremiumPct", "autoRefreshSeconds", "seeded", "createdAt", "updatedAt"]
+    },
+    "WalletAccount": {
+      "title": "WalletAccount",
+      "description": "Egyptian mobile wallet, InstaPay, bank account, or cash in hand.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Display name of the wallet or account." },
+        "provider": { "type": "string", "enum": ["cash", "bank", "vodafone_cash", "etisalat_cash", "orange_cash", "we_pay", "instapay"] },
+        "phoneNumber": { "type": "string", "description": "Optional 11-digit Egyptian mobile number." },
+        "accountHint": { "type": "string", "description": "Optional account hint or IPA handle." },
+        "balanceEgp": { "type": "number", "description": "Current balance in EGP." },
+        "dailyUsedEgp": { "type": "number", "description": "Daily used transfer/withdrawal amount in EGP." },
+        "monthlyUsedEgp": { "type": "number", "description": "Monthly used transfer/withdrawal amount in EGP." },
+        "updatedAtIso": { "type": "string", "description": "ISO timestamp string of last balance update." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["name", "provider", "balanceEgp", "dailyUsedEgp", "monthlyUsedEgp", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "GoldHolding": {
+      "title": "GoldHolding",
+      "description": "User gold bar, jewelry, or gold pound holding.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "description": "Description of gold piece or bar." },
+        "karat": { "type": "string", "enum": ["24", "21", "18", "pound"] },
+        "quantity": { "type": "number", "description": "Grams or number of coins." },
+        "avgBuyPriceEgp": { "type": "number", "description": "Average purchase price per unit in EGP." },
+        "purchasedAt": { "type": "string", "description": "Purchase date string (YYYY-MM-DD)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["label", "karat", "quantity", "avgBuyPriceEgp", "purchasedAt", "createdAt", "updatedAt"]
+    },
+    "CurrencyHolding": {
+      "title": "CurrencyHolding",
+      "description": "Foreign currency reserve holding.",
+      "type": "object",
+      "properties": {
+        "currency": { "type": "string", "enum": ["USD", "EUR", "SAR", "AED", "GBP", "KWD", "QAR"] },
+        "amount": { "type": "number", "description": "Quantity in foreign currency." },
+        "avgBuyRateEgp": { "type": "number", "description": "Average purchase exchange rate in EGP." },
+        "note": { "type": "string", "description": "Optional note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["currency", "amount", "avgBuyRateEgp", "createdAt", "updatedAt"]
+    },
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Income, expense, transfer, withdrawal, or asset transaction.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["income", "expense", "transfer", "withdrawal", "asset_buy", "asset_sell"] },
+        "category": { "type": "string", "description": "Arabic transaction category label." },
+        "title": { "type": "string", "description": "Transaction title or description." },
+        "amountEgp": { "type": "number", "description": "Transaction amount in EGP." },
+        "feeEgp": { "type": "number", "description": "Optional transfer or ATM fee in EGP." },
+        "walletId": { "type": "string", "description": "Optional linked wallet document ID." },
+        "recipientPhone": { "type": "string", "description": "Optional recipient Egyptian phone." },
+        "recipientProvider": { "type": "string", "description": "Optional recipient wallet provider ID." },
+        "date": { "type": "string", "description": "ISO date-time string." },
+        "notes": { "type": "string", "description": "Optional notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["type", "category", "title", "amountEgp", "date", "createdAt", "updatedAt"]
+    },
+    "PriceAlertRule": {
+      "title": "PriceAlertRule",
+      "description": "Price alert monitoring rule for gold or foreign currency.",
+      "type": "object",
+      "properties": {
+        "asset": { "type": "string", "enum": ["USD", "EUR", "SAR", "AED", "GBP", "GOLD_24K", "GOLD_21K", "GOLD_18K", "GOLD_POUND"] },
+        "condition": { "type": "string", "enum": ["pct_change", "above_price", "below_price"] },
+        "threshold": { "type": "number", "description": "Threshold percentage or target EGP price." },
+        "baselinePriceEgp": { "type": "number", "description": "Baseline price in EGP." },
+        "enabled": { "type": "boolean", "description": "Whether the rule is active." },
+        "createdAtIso": { "type": "string", "description": "ISO creation timestamp string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["asset", "condition", "threshold", "baselinePriceEgp", "enabled", "createdAtIso", "createdAt", "updatedAt"]
+    },
+    "TriggeredAlert": {
+      "title": "TriggeredAlert",
+      "description": "Log entry for a triggered price alert.",
+      "type": "object",
+      "properties": {
+        "ruleId": { "type": "string", "description": "ID of the rule that fired." },
+        "asset": { "type": "string", "enum": ["USD", "EUR", "SAR", "AED", "GBP", "GOLD_24K", "GOLD_21K", "GOLD_18K", "GOLD_POUND"] },
+        "title": { "type": "string", "description": "Alert headline." },
+        "message": { "type": "string", "description": "Alert body message." },
+        "previousPriceEgp": { "type": "number" },
+        "currentPriceEgp": { "type": "number" },
+        "changePct": { "type": "number" },
+        "triggeredAt": { "type": "string", "description": "ISO timestamp." },
+        "read": { "type": "boolean", "description": "Whether user has read the alert." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["ruleId", "asset", "title", "message", "previousPriceEgp", "currentPriceEgp", "changePct", "triggeredAt", "read", "createdAt", "updatedAt"]
+    },
+    "CloudBackupSnapshot": {
+      "title": "CloudBackupSnapshot",
+      "description": "Point-in-time cloud backup snapshot stored in native Firestore maps and lists.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Snapshot display filename." },
+        "modifiedTime": { "type": "string", "description": "ISO timestamp of snapshot creation." },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "localGoldPremiumPct": { "type": "number" },
+        "autoRefreshSeconds": { "type": "integer" },
+        "wallets": { "type": "array", "description": "List of wallet maps." },
+        "goldHoldings": { "type": "array", "description": "List of gold holding maps." },
+        "currencyHoldings": { "type": "array", "description": "List of currency holding maps." },
+        "transactions": { "type": "array", "description": "List of transaction maps." },
+        "alertRules": { "type": "array", "description": "List of alert rule maps." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["name", "modifiedTime", "theme", "localGoldPremiumPct", "autoRefreshSeconds", "wallets", "goldHoldings", "currencyHoldings", "transactions", "alertRules", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPortfolioProfile" },
+      "description": "Owner portfolio preferences and initialization flag."
+    },
+    "/users/{userId}/wallets/{walletId}": {
+      "schema": { "$ref": "#/entities/WalletAccount" },
+      "description": "User cash, bank, InstaPay, and mobile wallet accounts."
+    },
+    "/users/{userId}/goldHoldings/{holdingId}": {
+      "schema": { "$ref": "#/entities/GoldHolding" },
+      "description": "User gold holdings."
+    },
+    "/users/{userId}/currencyHoldings/{holdingId}": {
+      "schema": { "$ref": "#/entities/CurrencyHolding" },
+      "description": "User foreign currency holdings."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "User financial transaction ledger."
+    },
+    "/users/{userId}/alertRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/PriceAlertRule" },
+      "description": "User price alert rules."
+    },
+    "/users/{userId}/triggeredAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/TriggeredAlert" },
+      "description": "User triggered price alerts."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackupSnapshot" },
+      "description": "User cloud backup snapshots."
+    }
+  }
+}
